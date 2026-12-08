@@ -1,0 +1,305 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Chess Scanner & Adjustable Engine</title>
+  <style>
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: #121212;
+      color: #f3f3f3;
+      margin: 0;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+    h1 { font-size: 1.25rem; margin-bottom: 12px; }
+    .card {
+      background: #1e1e1e;
+      border-radius: 12px;
+      padding: 16px;
+      width: 100%;
+      max-width: 440px;
+      box-sizing: border-box;
+      margin-bottom: 14px;
+    }
+    button, label.btn {
+      display: inline-block;
+      background: #2e7d32;
+      color: white;
+      border: none;
+      padding: 12px 16px;
+      border-radius: 8px;
+      font-size: 1rem;
+      font-weight: 600;
+      cursor: pointer;
+      text-align: center;
+      width: 100%;
+      box-sizing: border-box;
+      margin-top: 8px;
+    }
+    button.secondary { background: #37474f; }
+    input[type="file"] { display: none; }
+    img#preview {
+      width: 100%;
+      border-radius: 8px;
+      margin-top: 10px;
+      display: none;
+    }
+    .board {
+      display: grid;
+      grid-template-columns: repeat(8, 1fr);
+      width: 100%;
+      aspect-ratio: 1 / 1;
+      border: 2px solid #444;
+      margin-top: 12px;
+      user-select: none;
+    }
+    .sq {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1.65rem;
+      cursor: pointer;
+    }
+    .light { background: #eeeed2; color: #111; }
+    .dark { background: #769656; color: #111; }
+    .row { display: flex; gap: 8px; margin-top: 10px; }
+    select, input[type="text"], input[type="password"], input[type="range"] {
+      width: 100%;
+      padding: 10px;
+      border-radius: 8px;
+      border: 1px solid #444;
+      background: #2a2a2a;
+      color: #fff;
+      box-sizing: border-box;
+      margin-top: 6px;
+    }
+    input[type="range"] { padding: 4px 0; }
+    #result {
+      font-size: 1.15rem;
+      font-weight: bold;
+      color: #81c784;
+      margin-top: 12px;
+    }
+    #lines {
+      margin-top: 8px;
+      font-size: 0.9rem;
+      color: #ccc;
+      line-height: 1.45;
+      background: #161616;
+      padding: 10px;
+      border-radius: 8px;
+    }
+    .small { font-size: 0.85rem; color: #aaa; }
+    .badge {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 6px;
+      font-size: 0.8rem;
+      margin-left: 6px;
+      background: #333;
+      color: #ffd54f;
+    }
+  </style>
+</head>
+<body>
+
+  <h1>♟️ Chess Camera & Smart/Blunder Engine</h1>
+
+  <!-- Step 1: Camera Capture -->
+  <div class="card">
+    <strong>1. Scan Chessboard</strong>
+    <p class="small">Snap a top-down photo of your board to reference or auto-scan.</p>
+    <label class="btn" for="cameraInput">📷 Open Phone Camera</label>
+    <input id="cameraInput" type="file" accept="image/*" capture="environment" />
+    <img id="preview" alt="Board preview" />
+
+    <details style="margin-top:10px;">
+      <summary class="small">Optional: Auto-detect FEN via Vision API</summary>
+      <input id="apiKey" type="password" placeholder="OpenAI API Key (optional)" />
+      <button id="scanBtn" class="secondary" type="button">Auto-Detect Board from Photo</button>
+    </details>
+  </div>
+
+  <!-- Step 2: Interactive Board Verification -->
+  <div class="card">
+    <strong>2. Verify or Tap Squares to Edit</strong>
+    <div class="row">
+      <select id="piecePicker">
+        <option value="">Empty Square</option>
+        <option value="P">♙ White Pawn (P)</option>
+        <option value="N">♘ White Knight (N)</option>
+        <option value="B">♗ White Bishop (B)</option>
+        <option value="R">♖ White Rook (R)</option>
+        <option value="Q">♕ White Queen (Q)</option>
+        <option value="K">♔ White King (K)</option>
+        <option value="p">♟ Black Pawn (p)</option>
+        <option value="n">♞ Black Knight (n)</option>
+        <option value="b">♝ Black Bishop (b)</option>
+        <option value="r">♜ Black Rook (r)</option>
+        <option value="q">♛ Black Queen (q)</option>
+        <option value="k">♚ Black King (k)</option>
+      </select>
+      <select id="turnPicker">
+        <option value="w">White to move</option>
+        <option value="b">Black to move</option>
+      </select>
+    </div>
+
+    <div id="board" class="board"></div>
+
+    <div class="row">
+      <button id="resetBtn" class="secondary" type="button">Reset Start</button>
+      <button id="clearBtn" class="secondary" type="button">Clear Board</button>
+    </div>
+  </div>
+
+  <!-- Step 3: Engine & Blunder Settings -->
+  <div class="card">
+    <strong>3. Engine Strength & Mistake Rate</strong>
+
+    <div style="margin-top:10px;">
+      <span class="small">Engine Skill: <strong id="skillLabel">20 (Grandmaster)</strong></span>
+      <input id="skillSlider" type="range" min="0" max="20" value="20" />
+    </div>
+
+    <div style="margin-top:10px;">
+      <span class="small">Blunder / Mistake Chance: <strong id="blunderLabel">0% (Always Best)</strong></span>
+      <input id="blunderSlider" type="range" min="0" max="80" step="10" value="0" />
+    </div>
+
+    <input id="fenBox" type="text" readonly />
+    <button id="analyzeBtn" type="button">⚡ Analyze & Suggest Move</button>
+    <div id="result">Ready to analyze.</div>
+    <div id="lines" style="display:none;"></div>
+  </div>
+
+  <script>
+    const UNICODE = {
+      P: "♙", N: "♘", B: "♗", R: "♖", Q: "♕", K: "♔",
+      p: "♟", n: "♞", b: "♝", r: "♜", q: "♛", k: "♚"
+    };
+
+    let grid = [];
+    let currentImageBase64 = "";
+
+    const boardEl = document.getElementById("board");
+    const fenBox = document.getElementById("fenBox");
+    const turnPicker = document.getElementById("turnPicker");
+    const piecePicker = document.getElementById("piecePicker");
+    const resultEl = document.getElementById("result");
+    const linesEl = document.getElementById("lines");
+    const skillSlider = document.getElementById("skillSlider");
+    const skillLabel = document.getElementById("skillLabel");
+    const blunderSlider = document.getElementById("blunderSlider");
+    const blunderLabel = document.getElementById("blunderLabel");
+
+    skillSlider.oninput = () => {
+      const v = parseInt(skillSlider.value, 10);
+      const tag = v === 20 ? "Grandmaster" : v >= 14 ? "Advanced" : v >= 7 ? "Club Player" : "Beginner";
+      skillLabel.textContent = `${v} (${tag})`;
+    };
+
+    blunderSlider.oninput = () => {
+      const b = parseInt(blunderSlider.value, 10);
+      blunderLabel.textContent = b === 0 ? "0% (Always Best)" : `${b}% Chance of Mistake/Blunder`;
+    };
+
+    function loadFEN(fen) {
+      const parts = fen.trim().split(" ");
+      const rows = parts[0].split("/");
+      grid = Array.from({ length: 8 }, () => Array(8).fill(""));
+      rows.forEach((row, r) => {
+        let c = 0;
+        for (const ch of row) {
+          if (/\d/.test(ch)) c += parseInt(ch, 10);
+          else grid[r][c++] = ch;
+        }
+      });
+      if (parts[1]) turnPicker.value = parts[1];
+      renderBoard();
+    }
+
+    function getFEN() {
+      const rows = grid.map(row => {
+        let out = "", empty = 0;
+        for (const cell of row) {
+          if (!cell) empty++;
+          else {
+            if (empty) { out += empty; empty = 0; }
+            out += cell;
+          }
+        }
+        if (empty) out += empty;
+        return out;
+      });
+      return `${rows.join("/")} ${turnPicker.value} - - 0 1`;
+    }
+
+    function renderBoard() {
+      boardEl.innerHTML = "";
+      for (let r = 0; r < 8; r++) {
+        for (let c = 0; c < 8; c++) {
+          const sq = document.createElement("div");
+          sq.className = "sq " + ((r + c) % 2 === 0 ? "light" : "dark");
+          sq.textContent = UNICODE[grid[r][c]] || "";
+          sq.onclick = () => {
+            grid[r][c] = piecePicker.value;
+            renderBoard();
+          };
+          boardEl.appendChild(sq);
+        }
+      }
+      fenBox.value = getFEN();
+    }
+
+    turnPicker.onchange = () => { fenBox.value = getFEN(); };
+    document.getElementById("resetBtn").onclick = () =>
+      loadFEN("rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1");
+    document.getElementById("clearBtn").onclick = () =>
+      loadFEN("8/8/8/8/8/8/8/8 w - - 0 1");
+
+    // 1. Camera Capture
+    document.getElementById("cameraInput").onchange = (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        currentImageBase64 = reader.result;
+        const img = document.getElementById("preview");
+        img.src = currentImageBase64;
+        img.style.display = "block";
+      };
+      reader.readAsDataURL(file);
+    };
+
+    // 2. Optional Vision API Scan
+    document.getElementById("scanBtn").onclick = async () => {
+      const key = document.getElementById("apiKey").value.trim();
+      if (!currentImageBase64) return alert("Take a photo first.");
+      if (!key) return alert("Enter an OpenAI API key or tap squares manually.");
+
+      resultEl.textContent = "Scanning image...";
+      try {
+        const res = await fetch("https://openai.com", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "Authorization": `Bearer ${key}`
+          },
+          body: JSON.stringify({
+            model: "gpt-4o-mini",
+            messages: [{
+              role: "user",
+              content: [
+                { type: "text", text: "Extract the exact chess position from this image and reply ONLY with a valid FEN string." },
+                { type: "image_url", image_url: { url: currentImageBase64 } }
+              ]
+            }]
+          })
+        });
+        const data = await res.json();
+        loadFEN(data.choices[0].message.content.trim());
